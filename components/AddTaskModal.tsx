@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Modal, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Modal, ScrollView, KeyboardAvoidingView, Platform, Switch } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Task } from './TaskItem';
 
@@ -16,11 +16,19 @@ const PRIORITIES = ['High', 'Medium', 'Low'] as const;
 
 const priorityColors = { High: '#ff4d4f', Medium: '#faad14', Low: '#52c41a' };
 
+const categoryIcons: Record<string, string> = {
+  Work: 'briefcase',
+  Personal: 'person',
+  Study: 'book',
+  Other: 'ellipsis-horizontal',
+};
+
 export const AddTaskModal = ({ visible, theme, task, onClose, onSave }: AddTaskModalProps) => {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<Task['category']>('Personal');
   const [priority, setPriority] = useState<Task['priority']>('Medium');
   const [dueDate, setDueDate] = useState('');
+  const [enableReminder, setEnableReminder] = useState(false);
 
   useEffect(() => {
     if (visible) {
@@ -29,18 +37,34 @@ export const AddTaskModal = ({ visible, theme, task, onClose, onSave }: AddTaskM
         setCategory(task.category);
         setPriority(task.priority);
         setDueDate(task.dueDate || '');
+        setEnableReminder(false);
       } else {
         setTitle('');
         setCategory('Personal');
         setPriority('Medium');
         setDueDate('');
+        setEnableReminder(false);
       }
     }
   }, [visible, task]);
 
   const handleSave = () => {
     if (!title.trim()) return;
-    onSave({ title: title.trim(), category, priority, dueDate: dueDate.trim() });
+    onSave({ 
+      title: title.trim(), 
+      category, 
+      priority, 
+      dueDate: dueDate.trim(),
+    });
+  };
+
+  // Quick date presets
+  const setQuickDate = (daysFromNow: number) => {
+    const date = new Date();
+    date.setDate(date.getDate() + daysFromNow);
+    const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    setDueDate(dateStr);
+    setEnableReminder(true);
   };
 
   return (
@@ -82,6 +106,12 @@ export const AddTaskModal = ({ visible, theme, task, onClose, onSave }: AddTaskM
                       { backgroundColor: category === cat ? theme.primary : theme.inputBg }
                     ]}
                   >
+                    <Ionicons 
+                      name={categoryIcons[cat] as any} 
+                      size={16} 
+                      color={category === cat ? '#fff' : theme.subText}
+                      style={{ marginRight: 6 }}
+                    />
                     <Text style={{ color: category === cat ? '#fff' : theme.text, fontWeight: '600' }}>{cat}</Text>
                   </TouchableOpacity>
                 ))}
@@ -101,6 +131,9 @@ export const AddTaskModal = ({ visible, theme, task, onClose, onSave }: AddTaskM
                       { backgroundColor: priority === pri ? priorityColors[pri] : theme.inputBg }
                     ]}
                   >
+                    <View style={[styles.priorityDot, { 
+                      backgroundColor: priority === pri ? '#fff' : priorityColors[pri] 
+                    }]} />
                     <Text style={{ color: priority === pri ? '#fff' : theme.text, fontWeight: priority === pri ? 'bold' : '500' }}>{pri}</Text>
                   </TouchableOpacity>
                 ))}
@@ -109,6 +142,28 @@ export const AddTaskModal = ({ visible, theme, task, onClose, onSave }: AddTaskM
 
             <View style={styles.inputGroup}>
               <Text style={[styles.label, { color: theme.text }]}>Due Date</Text>
+              
+              {/* Quick Presets */}
+              <View style={styles.quickDates}>
+                {[
+                  { label: 'Today', days: 0 },
+                  { label: 'Tomorrow', days: 1 },
+                  { label: 'In 3 days', days: 3 },
+                  { label: 'Next week', days: 7 },
+                ].map(preset => (
+                  <TouchableOpacity
+                    key={preset.label}
+                    style={[styles.quickDateChip, { backgroundColor: theme.inputBg, borderColor: theme.border }]}
+                    onPress={() => setQuickDate(preset.days)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={{ color: theme.subText, fontSize: 12, fontWeight: '600' }}>
+                      {preset.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
               <TextInput
                 style={[styles.textInput, { backgroundColor: theme.inputBg, color: theme.text, borderColor: theme.border }]}
                 placeholder="YYYY-MM-DD (Optional)"
@@ -117,6 +172,27 @@ export const AddTaskModal = ({ visible, theme, task, onClose, onSave }: AddTaskM
                 onChangeText={setDueDate}
               />
             </View>
+
+            {/* Reminder Toggle */}
+            {dueDate.trim() !== '' && (
+              <View style={[styles.reminderRow, { backgroundColor: theme.inputBg, borderColor: theme.border }]}>
+                <View style={styles.reminderLeft}>
+                  <Ionicons name="alarm" size={22} color={enableReminder ? '#ff6b35' : theme.subText} />
+                  <View style={styles.reminderText}>
+                    <Text style={[styles.reminderTitle, { color: theme.text }]}>Set Reminder</Text>
+                    <Text style={[styles.reminderSubtitle, { color: theme.subText }]}>
+                      Get notified 1 hour before due
+                    </Text>
+                  </View>
+                </View>
+                <Switch
+                  value={enableReminder}
+                  onValueChange={setEnableReminder}
+                  trackColor={{ false: theme.border, true: '#ff6b3580' }}
+                  thumbColor={enableReminder ? '#ff6b35' : theme.subText}
+                />
+              </View>
+            )}
 
           </ScrollView>
 
@@ -189,10 +265,47 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 12,
   },
+  priorityDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 8,
+  },
+  quickDates: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 12,
+  },
+  quickDateChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  reminderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 16,
+  },
+  reminderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  reminderText: { marginLeft: 12, flex: 1 },
+  reminderTitle: { fontSize: 14, fontWeight: '700' },
+  reminderSubtitle: { fontSize: 12, marginTop: 2 },
   footer: {
     padding: 24,
     borderTopWidth: 1,
