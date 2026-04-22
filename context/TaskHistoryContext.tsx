@@ -206,15 +206,18 @@ export function TaskHistoryProvider({ children }: { children: ReactNode }) {
     if (!user) return;
 
     try {
-      await addDoc(collection(db, 'taskHistory'), {
+      console.log("Adding history entry:", entry);
+      const docRef = await addDoc(collection(db, 'taskHistory'), {
         ...entry,
         userId: user.uid,
         timestamp: serverTimestamp(),
         date: getToday(),
       });
+      console.log("History entry added with ID:", docRef.id);
     } catch (err) {
-      console.error('Error adding history entry:', err);
+      console.error('CRITICAL FIRESTORE ERROR (History):', err);
     }
+
   }, [user]);
 
   const setDailyTarget = useCallback(async (target: number) => {

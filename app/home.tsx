@@ -108,17 +108,20 @@ export default function HomeScreen() {
     setModalVisible(false);
 
     try {
+      console.log("Attempting to save task:", taskData);
       if (editingTask) {
         const taskRef = doc(db, 'tasks', editingTask.id);
         await updateDoc(taskRef, taskData);
+        console.log("Task updated successfully in Firestore");
         Alert.alert("Success", "Task updated successfully! ✅");
       } else {
-        await addDoc(collection(db, 'tasks'), {
+        const docRef = await addDoc(collection(db, 'tasks'), {
           ...taskData,
           completed: false,
           userId: user?.uid,
           createdAt: serverTimestamp()
         });
+        console.log("Task created successfully with ID:", docRef.id);
         
         // Log to history
         await addHistoryEntry({
@@ -131,10 +134,15 @@ export default function HomeScreen() {
         Alert.alert("Success", "Task created successfully! 🎉");
       }
     } catch (err) {
-      console.error("Error saving task:", err);
-      Alert.alert("Error", "Failed to save the task.");
+      console.error("CRITICAL FIRESTORE ERROR (Save Task):", err);
+      // More descriptive error for debugging on web
+      if (err instanceof Error) {
+        console.log("Error details:", err.message);
+      }
+      Alert.alert("Error", "Failed to save the task. Check console for details.");
     }
   };
+
 
   const toggleTask = useCallback(async (id: string, currentStatus: boolean) => {
     try {
