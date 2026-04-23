@@ -40,4 +40,4 @@ npx eas-cli build -p android --profile preview
 ```
 
 ## Author
-Upam Kumar
+RISHIKESH BHASKAR
